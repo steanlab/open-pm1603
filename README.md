@@ -50,3 +50,7 @@ Consumer IR receivers (38 kHz demodulators such as the `TSOP-75338TR` inside the
 | Live Telemetry | Serial number, manufacturing date, firmware ID, battery percentage and ADC thresholds, accumulated dose, dose rate, and local/UTC clock sync |
 | Configuration | Display units (`mSv` or `mR`), two dose rate thresholds, two dose thresholds, audible alarms, watch button dose-reset lock, and watch menu screen visibility |
 | Sub-Display & History | DER and DE sub-menu options, logging interval (1 to 1440 min), cyclic vs. linear buffer mode, full 1000-record download, rate chart, CSV export, and dose/history reset |
+
+## Disclaimer
+
+This project is an independent community tool provided for educational and interoperability purposes. It is not certified for life-safety or regulatory radiation protection applications. Always verify critical alarm thresholds and watch configuration directly on the device screen.
