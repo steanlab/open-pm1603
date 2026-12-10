@@ -419,14 +419,10 @@
 
   function fmtVal(sv, isRate) {
     const m = uMeta();
-    const num = sv * m.mult;
-    return `${num.toFixed(m.dec)} ${isRate ? uRateLabel() : uDoseLabel()}`;
+    return `${(sv * m.mult).toFixed(m.dec)} ${isRate ? uRateLabel() : uDoseLabel()}`;
   }
-
   function fmtEquiv(sv, isRate) {
-    const uSv = sv * 1e6;
-    const mrem = sv * 1e5;
-    const uR = sv * 1e8;
+    const uSv = sv * 1e6, mrem = sv * 1e5, uR = sv * 1e8;
     const lblSv = isRate ? uRateLabel('uSv') : uDoseLabel('uSv');
     const lblRem = isRate ? uRateLabel('mrem') : uDoseLabel('mrem');
     const lblUr = isRate ? (lang === 'ru' ? 'мкР/ч' : 'µR/h') : (lang === 'ru' ? 'мкР' : 'µR');
@@ -434,7 +430,6 @@
   }
 
   let lastDashData = null;
-
   function renderDashboardValues() {
     if (!lastDashData) return;
     const d = lastDashData;
@@ -461,7 +456,6 @@
       $(hint).textContent = isNaN(v) ? '' : '= ' + fmtEquiv(v / mult, isRate);
     });
   }
-
   function updateUnitLabels() {
     document.querySelectorAll('.uRate').forEach(e => e.textContent = uRateLabel());
     document.querySelectorAll('.uDose').forEach(e => e.textContent = uDoseLabel());
@@ -477,40 +471,34 @@
       const v = parseFloat($(id).value);
       if (!isNaN(v)) $(id).value = +(v * (nextMult / prevMult)).toPrecision(7);
     });
-    updateUnitLabels();
-    renderDashboardValues();
-    renderHistory();
+    updateUnitLabels(); renderDashboardValues(); renderHistory();
   };
 
   function applyLang(nextLang) {
-    lang = nextLang;
-    localStorage.setItem('pm1603_lang', lang);
-    document.documentElement.lang = lang;
+    lang = nextLang; localStorage.setItem('pm1603_lang', lang); document.documentElement.lang = lang;
     $('langEn').classList.toggle('active', lang === 'en');
     $('langRu').classList.toggle('active', lang === 'ru');
     $('bannerCompat').innerHTML = tr().bannerCompat;
     $('bannerHint').innerHTML = tr().bannerHint;
     document.querySelectorAll('[data-i18n]').forEach(el => {
-      const k = el.dataset.i18n;
-      if (tr()[k] !== undefined) el.textContent = tr()[k];
+      const k = el.dataset.i18n; if (tr()[k] !== undefined) el.textContent = tr()[k];
     });
     setStatus(irda ? (tr().stConnected + irda.devName) : tr().stDisconnected, irda ? 'on' : '');
-    updateUnitLabels();
-    renderDashboardValues();
-    renderHistory();
+    updateUnitLabels(); renderDashboardValues(); renderHistory();
   }
   $('langEn').onclick = () => applyLang('en');
   $('langRu').onclick = () => applyLang('ru');
 
+  const logLines = [];
   function log(msg) {
     const box = $('logBox');
     const t = new Date().toTimeString().slice(0, 8);
-    box.textContent += `[${t}] ${msg}\n`;
+    logLines.push(`[${t}] ${msg}`);
+    if (logLines.length > 400) logLines.shift();
+    box.textContent = logLines.join('\n') + '\n';
     box.scrollTop = box.scrollHeight;
   }
-  function setStatus(txt, cls = '') {
-    const el = $('connStatus'); el.textContent = txt; el.className = 'status-pill ' + cls;
-  }
+  function setStatus(txt, cls = '') { const el = $('connStatus'); el.textContent = txt; el.className = 'status-pill ' + cls; }
   function setBusy(on, text = '', val = 0, max = 100) {
     $('busyBox').style.display = on ? 'block' : 'none';
     $('busyText').textContent = text; $('busyProg').value = val; $('busyProg').max = max;
@@ -526,8 +514,7 @@
     t.onclick = () => {
       document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
       document.querySelectorAll('.pane').forEach(x => x.classList.remove('active'));
-      t.classList.add('active');
-      $('pane-' + t.dataset.tab).classList.add('active');
+      t.classList.add('active'); $('pane-' + t.dataset.tab).classList.add('active');
     };
   });
 
@@ -575,6 +562,7 @@
   class STIr4200 {
     constructor(dev) {
       this.dev = dev; this.epOut = 1; this.epIn = 2; this.speed = 9600; this.xbofs = 10;
+      this.minTurnMs = 12; this.lastRxTime = 0;
       this.rxState = 0; this.rxBuf = []; this.rxQueue = []; this.rxWaiters = [];
       this.running = false; this.txActive = false; this.rxInFlight = false; this.debugRaw = true;
     }
@@ -615,16 +603,15 @@
       await this.writeReg(3, 0x00); await sleep(5);
       await this.writeReg(4, 0x00);
       await this.writeReg(5, 0x08); await this.writeReg(5, 0x00);
-      this.speed = baud; this.txActive = false;
+      this.speed = baud; this.rxState = 0; this.rxBuf = []; this.txActive = false;
       log(`STIr4200 speed=${baud}`);
     }
     async fifoTxWait() {
       for (let i = 0; i < 40; i++) {
         const st = await this.readReg(5, 3);
         if (!(st[0] & 0x10) || (st[0] & 0x04)) return;
-        await sleep(5);
+        await sleep(3);
       }
-      await this.writeReg(5, 0x08); await this.writeReg(5, 0x00);
     }
     wrapSir(frame) {
       const fcs = (~calcCrc16(frame)) & 0xFFFF;
@@ -644,6 +631,8 @@
       return pkt;
     }
     async sendFrame(frame) {
+      const elapsed = performance.now() - this.lastRxTime;
+      if (elapsed < this.minTurnMs) await sleep(this.minTurnMs - elapsed);
       this.txActive = true;
       for (let i = 0; i < 15 && this.rxInFlight; i++) await sleep(2);
       try {
@@ -670,10 +659,13 @@
           if (this.rxBuf.length >= 4) {
             const raw = new Uint8Array(this.rxBuf);
             if (calcCrc16(raw) === 0xF0B8) {
+              this.lastRxTime = performance.now();
               const frame = raw.slice(0, raw.length - 2);
               if (this.rxWaiters.length > 0) this.rxWaiters.shift().resolve(frame);
               else this.rxQueue.push(frame);
-            } else if (this.debugRaw) log(`SIR CRC err (${raw.length}B): ${hex(raw.slice(0, 24))}`);
+            } else {
+              log(`SIR CRC err (${raw.length}B): ${hex(raw.slice(0, 24))}`);
+            }
           }
           return;
         }
@@ -682,7 +674,7 @@
     }
     async rxLoop() {
       while (this.running) {
-        if (this.txActive) { await sleep(3); continue; }
+        if (this.txActive) { await sleep(2); continue; }
         try {
           this.rxInFlight = true;
           const r = await this.dev.transferIn(this.epIn, 4096);
@@ -723,7 +715,7 @@
       this.ns = 0; this.nr = 0; this.targetLsap = 0;
     }
     async discover() {
-      await this.phy.setSpeed(9600); this.phy.xbofs = 10; this.phy.debugRaw = true;
+      await this.phy.setSpeed(9600); this.phy.xbofs = 10; this.phy.minTurnMs = 15; this.phy.debugRaw = true;
       for (let round = 0; round < 3; round++) {
         this.phy.flushRx();
         log(`XID discovery round ${round + 1}/3...`);
@@ -756,7 +748,7 @@
       ]));
       const ua = await this.phy.waitFrame(1000);
       if (!ua || (ua[1] & 0xEF) !== 0x63) throw new Error('No UA response to SNRM');
-      let negBaud = 9600, negXbofs = 10;
+      let negBaud = 9600, negXbofs = 10, negTurn = 12;
       for (let i = 10; i + 2 < ua.length;) {
         const pi = ua[i], pl = ua[i + 1], pv = ua[i + 2];
         if (pi === 0x01) {
@@ -765,10 +757,15 @@
         } else if (pi === 0x85) {
           if (pv & 0x80) negXbofs = 0; else if (pv & 0x40) negXbofs = 1;
           else if (pv & 0x20) negXbofs = 2; else if (pv & 0x10) negXbofs = 3; else if (pv & 0x08) negXbofs = 5;
+        } else if (pi === 0x86) {
+          if (pv & 0x01) negTurn = 12; else if (pv & 0x02) negTurn = 8; else if (pv & 0x04) negTurn = 5;
         }
         i += 2 + pl;
       }
-      await this.phy.setSpeed(negBaud); this.phy.xbofs = negXbofs;
+      await this.phy.setSpeed(negBaud);
+      this.phy.xbofs = Math.max(negXbofs, 2);
+      this.phy.minTurnMs = Math.max(negTurn, 10);
+      log(`Negotiated: baud=${negBaud}, xbofs=${this.phy.xbofs}, minTurn=${this.phy.minTurnMs}ms`);
       this.ns = 0; this.nr = 0; await sleep(30);
       const iasConn = await this.lapExchange(new Uint8Array([0x80, 0x01, 0x01, 0x00]));
       if (!iasConn || iasConn[2] !== 0x81) throw new Error('IAS IrLMP connect failed');
@@ -784,20 +781,54 @@
     }
     async lapExchange(lmpPayload) {
       const cmdAddr = this.ca | 1;
-      const ctrl = ((this.nr & 7) << 5) | 0x10 | ((this.ns & 7) << 1);
+      const sentNs = this.ns;
       this.ns = (this.ns + 1) & 7;
-      await this.phy.sendFrame(new Uint8Array([cmdAddr, ctrl, ...lmpPayload]));
-      for (let poll = 0; poll < 25; poll++) {
-        const rx = await this.phy.waitFrame(600);
-        if (!rx) throw new Error(tr().msgLinkLost);
+
+      const sendI = async () => {
+        const ctrl = ((this.nr & 7) << 5) | 0x10 | ((sentNs & 7) << 1);
+        await this.phy.sendFrame(new Uint8Array([cmdAddr, ctrl, ...lmpPayload]));
+      };
+      const sendRR = async () => {
+        await this.phy.sendFrame(new Uint8Array([cmdAddr, ((this.nr & 7) << 5) | 0x11]));
+      };
+
+      await sendI();
+      let timeouts = 0;
+      for (let poll = 0; poll < 35; poll++) {
+        const rx = await this.phy.waitFrame(450);
+        if (!rx) {
+          timeouts++;
+          log(`IrLAP timeout #${timeouts}, sending RR (nr=${this.nr})...`);
+          if (timeouts > 5) throw new Error(tr().msgLinkLost);
+          await sendRR();
+          continue;
+        }
+        timeouts = 0;
         const rctrl = rx[1];
-        if ((rctrl & 0x01) === 0) { this.nr = (((rctrl >> 1) & 7) + 1) & 7; return rx.slice(2); }
+        if ((rctrl & 0x01) === 0) {
+          const rxNs = (rctrl >> 1) & 7;
+          if (rxNs === this.nr) {
+            this.nr = (rxNs + 1) & 7;
+            return rx.slice(2);
+          }
+          log(`IrLAP dup/ooo frame rxNs=${rxNs} expected=${this.nr}, polling RR`);
+          await sendRR();
+          continue;
+        }
         if ((rctrl & 0x0F) === 0x01) {
-          await sleep(15);
-          await this.phy.sendFrame(new Uint8Array([cmdAddr, ((this.nr & 7) << 5) | 0x11]));
-        } else throw new Error('Unexpected IrLAP frame: ' + hex(rx));
+          const watchNr = (rctrl >> 5) & 7;
+          if (watchNr === sentNs) {
+            log(`IrLAP retransmit I-frame Ns=${sentNs}`);
+            await sendI();
+          } else {
+            await sleep(12);
+            await sendRR();
+          }
+        } else {
+          throw new Error('Unexpected IrLAP frame: ' + hex(rx));
+        }
       }
-      throw new Error('RR poll limit exceeded');
+      throw new Error(tr().msgLinkLost);
     }
     async ttpTransfer(appBytes) {
       log(`TX > ${hex(appBytes)}`);
@@ -805,9 +836,12 @@
       for (let retry = 0; retry < 12; retry++) {
         if (lmp.length > 3) { const app = lmp.slice(3); log(`RX < ${hex(app)}`); return app; }
         await this.phy.sendFrame(new Uint8Array([this.ca | 1, ((this.nr & 7) << 5) | 0x11]));
-        const rx = await this.phy.waitFrame(600);
+        const rx = await this.phy.waitFrame(500);
         if (!rx) break;
-        if ((rx[1] & 0x01) === 0) { this.nr = (((rx[1] >> 1) & 7) + 1) & 7; lmp = rx.slice(2); }
+        if ((rx[1] & 0x01) === 0) {
+          const rxNs = (rx[1] >> 1) & 7;
+          if (rxNs === this.nr) { this.nr = (rxNs + 1) & 7; lmp = rx.slice(2); }
+        }
       }
       throw new Error(tr().msgLinkLost);
     }
@@ -1127,7 +1161,7 @@
     $('btnCopyLog').textContent = tr().msgCopied;
     setTimeout(() => { $('btnCopyLog').textContent = old; }, 1500);
   };
-  $('btnClearLog').onclick = () => { $('logBox').textContent = ''; };
+  $('btnClearLog').onclick = () => { logLines.length = 0; $('logBox').textContent = ''; };
 
   applyLang(lang);
 })();
