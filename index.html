@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polimaster PM1603 IrDA Web Companion</title>
+<style>
+  :root {
+    --bg: #0f1419; --card: #182028; --card2: #1f2933; --border: #2e3b48;
+    --text: #e6edf3; --muted: #8b9bb0; --accent: #38bdf8; --ok: #22c55e;
+    --warn: #f59e0b; --err: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 12px; }
+  .banner { background: linear-gradient(135deg, #132a3e, #1a2430); border: 1px solid #2b547e; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-size: 13px; }
+  .banner b { color: var(--accent); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  h1 { font-size: 19px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .stat { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+  .stat .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .stat .val { font-size: 17px; font-weight: 600; margin-top: 2px; }
+  .stat .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  button { background: #2563eb; color: #fff; border: none; border-radius: 7px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button:hover { filter: brightness(1.1); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.sec { background: #334155; }
+  button.ok { background: #16a34a; }
+  button.warn { background: #d97706; }
+  button.err { background: #dc2626; }
+  .lang-btn { background: #1e293b; border: 1px solid var(--border); padding: 5px 10px; font-size: 12px; }
+  .lang-btn.active { background: #1e3a5f; border-color: var(--accent); color: #fff; }
+  input[type="number"], select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 13px; width: 100%; }
+  label { display: flex; align-items: center; gap: 7px; font-size: 13px; margin: 5px 0; cursor: pointer; }
+  .field { margin-bottom: 8px; }
+  .field span.cap { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
+  .tab { background: var(--card2); color: var(--muted); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .tab.active { background: #1e3a5f; color: #fff; border-color: var(--accent); }
+  .pane { display: none; }
+  .pane.active { display: block; }
+  .status-pill { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; background: #334155; }
+  .status-pill.on { background: #14532d; color: #86efac; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); }
+  .scroll-tbl { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  pre.log { background: #0a0e13; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 11px; max-height: 280px; overflow: auto; white-space: pre-wrap; margin: 0; color: #9cdcfe; }
+  progress { width: 100%; height: 10px; margin-top: 8px; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .dirty-note { font-size: 12px; color: var(--warn); font-weight: 600; display: none; }
+  svg.chart { width: 100%; height: 175px; background: #0d1218; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="banner">
+    <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+      <h1>Polimaster PM1603 Web Companion</h1>
+      <div class="row">
+        <button id="langEn" class="lang-btn">EN (US)</button>
+        <button id="langRu" class="lang-btn">RU</button>
+      </div>
+    </div>
+    <div id="bannerCompat"></div>
+    <div id="bannerHint" class="hint" style="margin-top:4px;"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <div class="row">
+        <button id="btnConnect" data-i18n="btnConnect"></button>
+        <button id="btnDisconnect" class="sec" data-i18n="btnDisconnect" disabled></button>
+      </div>
+      <span id="connStatus" class="status-pill"></span>
+    </div>
+    <div id="busyBox" style="display:none; margin-top:8px;">
+      <div id="busyText" class="hint"></div>
+      <progress id="busyProg" value="0" max="100"></progress>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="dash" data-i18n="tabDash"></div>
+    <div class="tab" data-tab="cfg" data-i18n="tabCfg"></div>
+    <div class="tab" data-tab="hist" data-i18n="tabHist"></div>
+    <div class="tab" data-tab="diag" data-i18n="tabDiag"></div>
+  </div>
+
+  <div id="pane-dash" class="pane active">
+    <div class="card">
+      <h2 data-i18n="dashTitle"></h2>
+      <div class="grid">
+        <div class="stat"><div class="lbl" data-i18n="lblModel"></div><div class="val" id="vModel">-</div></div>
+        <div class="stat"><div class="lbl" data-i18n="lblSerial"></div><div class="val" id="vSerial">-</div></div>
+        <div class="stat"><div class="lbl" data-i18n="lblMfg"></div><div class="val" id="vMfg">-</div></div>
+        <div class="stat"><div class="lbl" data-i18n="lblVolt"></div><div class="val" id="vVolt">-</div><div class="sub" id="vVoltSub"></div></div>
+        <div class="stat"><div class="lbl" data-i18n="lblDose"></div><div class="val" id="vDose">-</div></div>
+        <div class="stat"><div class="lbl" data-i18n="lblRate"></div><div class="val" id="vRate">-</div><div class="sub" data-i18n="noteRateIr"></div></div>
+        <div class="stat"><div class="lbl" data-i18n="lblTime"></div><div class="val" id="vTime" style="font-size:14px;">-</div><div class="sub" id="vTimeSub"></div></div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button id="btnRefreshDash" data-i18n="btnRefresh" disabled></button>
+        <button id="btnSyncTime" class="ok" data-i18n="btnSyncTime" disabled></button>
+        <button id="btnResetDose" class="err" data-i18n="btnResetDose" disabled></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pane-cfg" class="pane">
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0; border:none;" data-i18n="cfgTitle"></h2>
+          <div id="cfgDirty" class="dirty-note" data-i18n="msgDirty"></div>
+        </div>
+        <div class="row">
+          <button id="btnReadCfg" data-i18n="btnReadCfg" disabled></button>
+          <button id="btnWriteCfg" class="ok" data-i18n="btnWriteCfg" disabled></button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="stat">
+          <h2 data-i18n="cfgUnitsTitle"></h2>
+          <div class="row" style="margin-bottom:8px;">
+            <label><input type="radio" name="cfgUnit" value="mSv" checked> <span data-i18n="unitSv"></span></label>
+            <label><input type="radio" name="cfgUnit" value="mR"> <span data-i18n="unitR"></span></label>
+          </div>
+          <div class="field"><span class="cap"><span data-i18n="lblRateTh1"></span> (<i class="uRate"></i>)</span><input id="cRateTh1" type="number" step="0.00001"></div>
+          <div class="field"><span class="cap"><span data-i18n="lblRateTh2"></span> (<i class="uRate"></i>)</span><input id="cRateTh2" type="number" step="0.00001"></div>
+          <div class="field"><span class="cap"><span data-i18n="lblDoseTh1"></span> (<i class="uDose"></i>)</span><input id="cDoseTh1" type="number" step="0.00001"></div>
+          <div class="field"><span class="cap"><span data-i18n="lblDoseTh2"></span> (<i class="uDose"></i>)</span><input id="cDoseTh2" type="number" step="0.00001"></div>
+        </div>
+
+        <div class="stat">
+          <h2 data-i18n="cfgSoundTitle"></h2>
+          <label><input type="checkbox" id="cSndRate"> <span data-i18n="chkSndRate"></span></label>
+          <label><input type="checkbox" id="cSndDose"> <span data-i18n="chkSndDose"></span></label>
+          <label><input type="checkbox" id="cAllowReset"> <span data-i18n="chkAllowReset"></span></label>
+          <hr style="border:0; border-top:1px solid var(--border); margin:8px 0;">
+          <label><input type="checkbox" id="cHistRate"> <span data-i18n="chkHistRate"></span></label>
+          <label><input type="checkbox" id="cHistDose"> <span data-i18n="chkHistDose"></span></label>
+          <div class="row">
+            <label><input type="radio" name="cfgHistType" value="cyclic" checked> <span data-i18n="radCyclic"></span></label>
+            <label><input type="radio" name="cfgHistType" value="linear"> <span data-i18n="radLinear"></span></label>
+          </div>
+          <div class="field" style="margin-top:6px;"><span class="cap" data-i18n="lblHistStep"></span><input id="cHistStep" type="number" min="1" max="1440" value="120"></div>
+        </div>
+
+        <div class="stat">
+          <h2 data-i18n="cfgModesTitle"></h2>
+          <label><input type="checkbox" id="cScrDER"> <span data-i18n="chkScrDER"></span></label>
+          <label><input type="checkbox" id="cScrDE"> <span data-i18n="chkScrDE"></span></label>
+          <label><input type="checkbox" id="cScrSN"> <span data-i18n="chkScrSN"></span></label>
+          <label><input type="checkbox" id="cScrAlarm"> <span data-i18n="chkScrAlarm"></span></label>
+          <label><input type="checkbox" id="cScrTimer"> <span data-i18n="chkScrTimer"></span></label>
+          <label><input type="checkbox" id="cScrStop"> <span data-i18n="chkScrStop"></span></label>
+          <label><input type="checkbox" id="cScrCal"> <span data-i18n="chkScrCal"></span></label>
+          <div class="hint" data-i18n="hintBit3"></div>
+        </div>
+
+        <div class="stat">
+          <h2 data-i18n="cfgSubTitle"></h2>
+          <div class="hint" data-i18n="hintDerSub"></div>
+          <label><input type="checkbox" id="cDerTh1"> <span data-i18n="chkDerTh1"></span></label>
+          <label><input type="checkbox" id="cDerTh2"> <span data-i18n="chkDerTh2"></span></label>
+          <div class="field"><span class="cap" data-i18n="lblDerExtra"></span>
+            <select id="cDerExtra">
+              <option value="1" data-i18n="optStat"></option>
+              <option value="4" data-i18n="optTime"></option>
+              <option value="2" data-i18n="optOff"></option>
+            </select>
+          </div>
+          <div class="hint" style="margin-top:8px;" data-i18n="hintDeSub"></div>
+          <label><input type="checkbox" id="cDeTh1"> <span data-i18n="chkDeTh1"></span></label>
+          <label><input type="checkbox" id="cDeTh2"> <span data-i18n="chkDeTh2"></span></label>
+          <label><input type="checkbox" id="cDeReset"> <span data-i18n="chkDeReset"></span></label>
+          <div class="field"><span class="cap" data-i18n="lblDeExtra"></span>
+            <select id="cDeExtra">
+              <option value="1" data-i18n="optAccTime"></option>
+              <option value="8" data-i18n="optTime2"></option>
+              <option value="4" data-i18n="optOff2"></option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pane-hist" class="pane">
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div class="row">
+          <button id="btnReadHist" data-i18n="btnReadHist" disabled></button>
+          <button id="btnCsv" class="sec" data-i18n="btnCsv" disabled></button>
+          <button id="btnClearHist" class="err" data-i18n="btnClearHist" disabled></button>
+        </div>
+        <select id="histFilter" style="width:auto;">
+          <option value="all" data-i18n="fltAll"></option>
+          <option value="samples" data-i18n="fltSamples"></option>
+          <option value="events" data-i18n="fltEvents"></option>
+        </select>
+      </div>
+      <div id="histMeta" class="hint" style="margin-bottom:8px;"></div>
+      <svg id="histChart" class="chart" viewBox="0 0 800 175" preserveAspectRatio="none"></svg>
+      <div class="scroll-tbl">
+        <table>
+          <thead><tr><th>#</th><th data-i18n="thTime"></th><th data-i18n="thType"></th><th data-i18n="thVal"></th><th data-i18n="thRaw"></th></tr></thead>
+          <tbody id="histBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="pane-diag" class="pane">
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h2 style="margin:0; border:none;" data-i18n="diagTitle"></h2>
+        <button id="btnReadDiag" class="sec" data-i18n="btnReadDiag" disabled></button>
+      </div>
+      <div class="scroll-tbl" style="margin-bottom:12px;">
+        <table>
+          <thead><tr><th data-i18n="thAddr"></th><th data-i18n="thDesc"></th><th data-i18n="thDecoded"></th><th>Hex</th></tr></thead>
+          <tbody id="diagBody"></tbody>
+        </table>
+      </div>
+      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+        <h2 style="margin:0; border:none;" data-i18n="logTitle"></h2>
+        <div class="row">
+          <button id="btnCopyLog" class="sec" data-i18n="btnCopyLog"></button>
+          <button id="btnClearLog" class="sec" data-i18n="btnClearLog"></button>
+        </div>
+      </div>
+      <pre id="logBox" class="log"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const hex = arr => Array.from(arr, b => b.toString(16).padStart(2, '0').toUpperCase()).join('-');
+
+  let lang = localStorage.getItem('pm1603_lang') || 'en';
+  const I18N = {
+    en: {
+      bannerCompat: '<b>Adapter Compatibility:</b> Designed for <b>SigmaTel STIr4200</b> USB-to-IrDA bridges (<code>VID: 0x066F</code>, <code>PID: 0x4200</code>, such as <b>WBT-3052 Rev:2</b>) via <b>WebUSB</b> (Android Chrome + USB-OTG, or desktop Chrome/Edge with WinUSB/Linux).',
+      bannerHint: 'Watch pairing: press the left <b>MODE</b> button to select PC exchange mode, briefly press the right <b>SET</b> button, and aim the watch IR window 5 to 15 cm from the adapter. Standby times out after ~1 min, so press <b>SET</b> right before connecting.',
+      btnConnect: 'Connect Adapter & Find Watch', btnDisconnect: 'Disconnect',
+      stDisconnected: 'Disconnected', stConnected: 'Connected: ',
+      tabDash: 'Dashboard', tabCfg: 'Watch Settings', tabHist: 'History Log', tabDiag: 'Diagnostics & Console',
+      dashTitle: 'Device Information and Live Telemetry',
+      lblModel: 'Model / Firmware (XID)', lblSerial: 'Serial Number', lblMfg: 'Manufactured',
+      lblVolt: 'Battery Level', lblDose: 'Accumulated Dose', lblRate: 'Dose Rate', lblTime: 'Watch Clock',
+      noteRateIr: 'Note: some revisions freeze rate at 0.25 uSv/h during IR standby',
+      btnRefresh: 'Refresh Telemetry', btnSyncTime: 'Sync Clock with Device', btnResetDose: 'Reset Accumulated Dose',
+      cfgTitle: 'Dosimeter Configuration', btnReadCfg: 'Read Settings', btnWriteCfg: 'Write Settings to Watch',
+      msgDirty: 'Unsaved edits pending write.',
+      cfgUnitsTitle: 'Units and Thresholds', unitSv: 'mSv / mSv/h', unitR: 'mR / mR/h',
+      lblRateTh1: 'Dose Rate Threshold 1', lblRateTh2: 'Dose Rate Threshold 2',
+      lblDoseTh1: 'Accumulated Dose Threshold 1', lblDoseTh2: 'Accumulated Dose Threshold 2',
+      cfgSoundTitle: 'Alarms, Reset, and History', chkSndRate: 'Dose rate alarm sound', chkSndDose: 'Accumulated dose alarm sound',
+      chkAllowReset: 'Allow manual dose reset on watch', chkHistRate: 'Log dose rate samples', chkHistDose: 'Log accumulated dose samples',
+      radCyclic: 'Cyclic buffer', radLinear: 'Linear buffer', lblHistStep: 'Logging interval (1 to 1440 min)',
+      cfgModesTitle: 'Enabled Watch Modes (0x97)', chkScrDER: 'Dose Rate (DER)', chkScrDE: 'Accumulated Dose (DE)',
+      chkScrSN: 'Serial Number', chkScrAlarm: 'Alarm Clock', chkScrTimer: 'Timer', chkScrStop: 'Stopwatch', chkScrCal: 'Clock and Calendar',
+      hintBit3: 'Bit 3 (PC IR exchange mode) stays locked ON automatically to preserve IR access.',
+      cfgSubTitle: 'DER and DE Sub-Display Options', hintDerSub: 'DER Screen:',
+      chkDerTh1: 'Show rate threshold 1', chkDerTh2: 'Show rate threshold 2', lblDerExtra: 'Extra DER line',
+      optStat: 'Statistical error (%)', optTime: 'Current time', optOff: 'Off',
+      hintDeSub: 'DE Screen:', chkDeTh1: 'Show dose threshold 1', chkDeTh2: 'Show dose threshold 2',
+      chkDeReset: 'Show dose reset in DE menu', lblDeExtra: 'Extra DE line',
+      optAccTime: 'Accumulation time', optTime2: 'Current time', optOff2: 'Off',
+      btnReadHist: 'Download History (up to 1000)', btnCsv: 'Export CSV', btnClearHist: 'Erase Watch History',
+      fltAll: 'All records', fltSamples: 'Measurements only (DER/DE)', fltEvents: 'Events and alarms only',
+      thTime: 'Local Time (Browser TZ)', thType: 'Event', thVal: 'Value', thRaw: 'Raw Bytes',
+      diagTitle: 'Extended Watch Parameters (Read-Only)', btnReadDiag: 'Read Diagnostics',
+      thAddr: 'Addr', thDesc: 'Parameter', thDecoded: 'Value',
+      logTitle: 'IrDA / STIr4200 Console', btnCopyLog: 'Copy Log', btnClearLog: 'Clear Log', msgCopied: 'Copied!',
+      histNotLoaded: 'History not loaded.',
+      histLoaded: (t, s) => `Loaded records: ${t}, displayed: ${s}`,
+      chartTitle: (m, u, c) => `Dose Rate (max ${m} ${u}, samples: ${c})`,
+      batOk: 'OK', batLow: 'Low', batCrit: 'Critical',
+      uRateSv: 'mSv/h', uRateR: 'mR/h', uDoseSv: 'mSv', uDoseR: 'mR',
+      uDispDoseSv: 'uSv', uDispDoseR: 'mR', uDispRateSv: 'uSv/h', uDispRateR: 'mR/h',
+      busyUsb: 'Select STIr4200 USB adapter...', busyDiscover: 'Searching for PM1603 via IR...', busyTtp: 'Connecting TinyTP...',
+      busyTel: 'Reading telemetry...', busyReadCfg: 'Reading watch settings...', busyWriteCfg: 'Writing settings to watch...',
+      busyHist: c => `Downloading history: chunk ${c}...`, busyDiag: a => `Reading 0x${a}...`,
+      msgNotFound: 'PM1603 not found. Press SET on the watch and try again.',
+      msgLinkLost: 'Connection lost (watch may have exited IR standby). Press SET and reconnect.',
+      msgCfgSaved: 'Settings written to watch!', msgTimeSynced: 'Watch clock synchronized!',
+      msgHistCleared: 'Watch history erased.',
+      msgThAdjusted: 'Threshold 1 exceeded Threshold 2 and was clamped to match.',
+      cfmResetDose: 'Reset accumulated dose on the watch?', cfmClearHist: 'Erase all history records from watch memory?',
+      evts: {
+        1: 'Dose Rate', 2: 'Dose (delta)', 3: 'Time Marker', 4: 'Rate Overload', 5: 'Overload End',
+        6: 'Rate Th1 Excess', 7: 'Rate Th2 Excess', 8: 'Rate Th1 Descent', 9: 'Rate Th2 Descent',
+        10: 'Dose Th1 Excess', 11: 'Dose Th2 Excess', 12: 'Dose Reset', 13: 'Error', 14: 'Low Battery', 15: 'Device Reset'
+      },
+      diagDefs: [
+        [0x03, 'Battery critical reset threshold', 'word'],
+        [0x04, 'Battery low warning threshold', 'word'],
+        [0x05, 'StatusWord flags', 'word'],
+        [0x24, 'Upper overload limit (Sv/h)', 'float'],
+        [0x25, 'Calibration range parameter', 'float'],
+        [0x50, 'Battery hysteresis threshold', 'word'],
+        [0x80, 'DeviceID mirror (0x01)', 'block'],
+        [0x81, 'Factory calibration block', 'block'],
+        [0x96, 'Extended rate threshold', 'float'],
+        [0x97, 'Watch mode bitmask (bit 3 = PC mode)', 'byte'],
+        [0x9C, 'Calibration word (0x81[0..1])', 'word'],
+        [0xA4, 'Rate status byte', 'byte'],
+        [0xA6, 'Extended rate parameter', 'float'],
+        [0xAA, 'Extended flag mask', 'byte'],
+        [0xAB, 'Calibration constant', 'float'],
+        [0xAC, 'Aux float register', 'float'],
+        [0xAF, 'Status / error byte', 'byte']
+      ]
+    },
+    ru: {
+      bannerCompat: '<b>Совместимость:</b> страница предназначена для USB-IrDA адаптеров на чипе <b>SigmaTel STIr4200</b> (<code>VID: 0x066F</code>, <code>PID: 0x4200</code>, например <b>WBT-3052 Rev:2</b>) через <b>WebUSB</b> (Android Chrome + USB-OTG или ПК с WinUSB/Linux).',
+      bannerHint: 'Сопряжение: левой кнопкой <b>РЕЖ</b> выберите режим обмена с ПК, кратко нажмите правую <b>УСТ</b>, направьте ИК-окно часов на адаптер (5–15 см). Часы выходят из ИК-режима через ~1 мин, нажимайте <b>УСТ</b> прямо перед поиском.',
+      btnConnect: 'Подключить адаптер и найти часы', btnDisconnect: 'Отключить',
+      stDisconnected: 'Отключено', stConnected: 'Подключено: ',
+      tabDash: 'Обзор и телеметрия', tabCfg: 'Настройки часов', tabHist: 'История измерений', tabDiag: 'Диагностика и консоль',
+      dashTitle: 'Информация о приборе и телеметрия',
+      lblModel: 'Модель / Прошивка (XID)', lblSerial: 'Серийный номер', lblMfg: 'Дата выпуска',
+      lblVolt: 'Батарея', lblDose: 'Накопленная доза', lblRate: 'Мощность дозы', lblTime: 'Время часов',
+      noteRateIr: 'Прим.: на части прошивок в ИК-режиме МЭД фиксируется на 0.25 мкЗв/ч',
+      btnRefresh: 'Обновить показания', btnSyncTime: 'Синхронизировать время с устройством', btnResetDose: 'Сбросить накопленную дозу',
+      cfgTitle: 'Конфигурация дозиметра', btnReadCfg: 'Считать настройки', btnWriteCfg: 'Записать в часы',
+      msgDirty: 'Есть несохранённые изменения.',
+      cfgUnitsTitle: 'Единицы и пороги', unitSv: 'мЗв / мЗв·ч', unitR: 'мР / мР·ч',
+      lblRateTh1: 'Порог МЭД 1', lblRateTh2: 'Порог МЭД 2',
+      lblDoseTh1: 'Порог Дозы 1', lblDoseTh2: 'Порог Дозы 2',
+      cfgSoundTitle: 'Звук, сброс и история', chkSndRate: 'Звук превышения МЭД', chkSndDose: 'Звук превышения дозы',
+      chkAllowReset: 'Разрешить сброс дозы с часов', chkHistRate: 'Записывать МЭД в историю', chkHistDose: 'Записывать дозу в историю',
+      radCyclic: 'Циклическая', radLinear: 'Линейная', lblHistStep: 'Шаг записи истории (1–1440 мин)',
+      cfgModesTitle: 'Включённые режимы (0x97)', chkScrDER: 'Мощность дозы (МЭД)', chkScrDE: 'Накопленная доза (ЭД)',
+      chkScrSN: 'Серийный номер', chkScrAlarm: 'Будильник', chkScrTimer: 'Таймер', chkScrStop: 'Секундомер', chkScrCal: 'Часы и календарь',
+      hintBit3: 'Бит 3 (режим обмена с ПК) сохраняется включённым, чтобы не заблокировать ИК.',
+      cfgSubTitle: 'Подрежимы экранов МЭД и ЭД', hintDerSub: 'Экран МЭД:',
+      chkDerTh1: 'Показывать порог МЭД 1', chkDerTh2: 'Показывать порог МЭД 2', lblDerExtra: 'Доп. строка МЭД',
+      optStat: 'Стат. погрешность (%)', optTime: 'Текущее время', optOff: 'Выключена',
+      hintDeSub: 'Экран ЭД:', chkDeTh1: 'Показывать порог дозы 1', chkDeTh2: 'Показывать порог дозы 2',
+      chkDeReset: 'Пункт сброса в меню ЭД', lblDeExtra: 'Доп. строка ЭД',
+      optAccTime: 'Время накопления', optTime2: 'Текущее время', optOff2: 'Выключена',
+      btnReadHist: 'Выгрузить историю (до 1000)', btnCsv: 'Скачать CSV', btnClearHist: 'Очистить память истории',
+      fltAll: 'Все записи', fltSamples: 'Только измерения (МЭД/ЭД)', fltEvents: 'Только события и тревоги',
+      thTime: 'Местное время', thType: 'Событие', thVal: 'Значение', thRaw: 'Сырые байты',
+      diagTitle: 'Расширенные параметры (только чтение)', btnReadDiag: 'Считать диагностику',
+      thAddr: 'Адрес', thDesc: 'Параметр', thDecoded: 'Значение',
+      logTitle: 'Консоль IrDA / STIr4200', btnCopyLog: 'Скопировать лог', btnClearLog: 'Очистить лог', msgCopied: 'Скопировано!',
+      histNotLoaded: 'История не загружена.',
+      histLoaded: (t, s) => `Загружено записей: ${t}, показано: ${s}`,
+      chartTitle: (m, u, c) => `МЭД (макс ${m} ${u}, точек: ${c})`,
+      batOk: 'Норма', batLow: 'Низкий', batCrit: 'Крит.',
+      uRateSv: 'мЗв/ч', uRateR: 'мР/ч', uDoseSv: 'мЗв', uDoseR: 'мР',
+      uDispDoseSv: 'мкЗв', uDispDoseR: 'мР', uDispRateSv: 'мкЗв/ч', uDispRateR: 'мР/ч',
+      busyUsb: 'Выбор USB-устройства STIr4200...', busyDiscover: 'Поиск часов PM1603 по ИК...', busyTtp: 'Установка соединения TinyTP...',
+      busyTel: 'Чтение телеметрии...', busyReadCfg: 'Чтение настроек с часов...', busyWriteCfg: 'Запись настроек в часы...',
+      busyHist: c => `Чтение истории: пакет ${c}...`, busyDiag: a => `Чтение 0x${a}...`,
+      msgNotFound: 'Часы PM1603 не найдены по ИК. Нажмите УСТ на часах и повторите.',
+      msgLinkLost: 'Связь потеряна (часы могли выйти из ИК-режима). Нажмите УСТ и переподключитесь.',
+      msgCfgSaved: 'Настройки успешно записаны в часы!', msgTimeSynced: 'Время часов синхронизировано!',
+      msgHistCleared: 'История очищена.',
+      msgThAdjusted: 'Порог 1 превышал Порог 2 и был выровнен по Порогу 2.',
+      cfmResetDose: 'Точно сбросить накопленную дозу в часах?', cfmClearHist: 'Точно удалить всю историю из памяти часов?',
+      evts: {
+        1: 'МЭД', 2: 'Доза (Δ)', 3: 'Маркер времени', 4: 'Перегрузка МЭД', 5: 'Конец перегрузки',
+        6: 'Порог МЭД 1 (вверх)', 7: 'Порог МЭД 2 (вверх)', 8: 'Порог МЭД 1 (вниз)', 9: 'Порог МЭД 2 (вниз)',
+        10: 'Порог дозы 1', 11: 'Порог дозы 2', 12: 'Сброс дозы', 13: 'Ошибка', 14: 'Разряд батареи', 15: 'Перезагрузка'
+      },
+      diagDefs: [
+        [0x03, 'Критич. порог отключения батареи', 'word'],
+        [0x04, 'Порог предупреждения батареи', 'word'],
+        [0x05, 'Флаги StatusWord', 'word'],
+        [0x24, 'Верхний предел перегрузки (Зв/ч)', 'float'],
+        [0x25, 'Параметр диапазона / калибровки', 'float'],
+        [0x50, 'Порог гистерезиса батареи', 'word'],
+        [0x80, 'Зеркало DeviceID (0x01)', 'block'],
+        [0x81, 'Заводской блок калибровки', 'block'],
+        [0x96, 'Доп. порог мощности дозы', 'float'],
+        [0x97, 'Маска режимов (бит 3 = ПК)', 'byte'],
+        [0x9C, 'Слово калибровки (0x81[0..1])', 'word'],
+        [0xA4, 'Байт состояния МЭД', 'byte'],
+        [0xA6, 'Доп. параметр МЭД', 'float'],
+        [0xAA, 'Доп. маска флагов', 'byte'],
+        [0xAB, 'Калибровочная константа', 'float'],
+        [0xAC, 'Доп. float регистр', 'float'],
+        [0xAF, 'Байт статуса/ошибок', 'byte']
+      ]
+    }
+  };
+  const tr = () => I18N[lang];
+
+  function applyLang(nextLang) {
+    lang = nextLang;
+    localStorage.setItem('pm1603_lang', lang);
+    document.documentElement.lang = lang;
+    $('langEn').classList.toggle('active', lang === 'en');
+    $('langRu').classList.toggle('active', lang === 'ru');
+    $('bannerCompat').innerHTML = tr().bannerCompat;
+    $('bannerHint').innerHTML = tr().bannerHint;
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.dataset.i18n;
+      if (tr()[k] !== undefined) el.textContent = tr()[k];
+    });
+    setStatus(irda ? (tr().stConnected + irda.devName) : tr().stDisconnected, irda ? 'on' : '');
+    updateUnitLabels();
+    renderHistory();
+  }
+  $('langEn').onclick = () => applyLang('en');
+  $('langRu').onclick = () => applyLang('ru');
+
+  function log(msg) {
+    const box = $('logBox');
+    const t = new Date().toTimeString().slice(0, 8);
+    box.textContent += `[${t}] ${msg}\n`;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function setStatus(txt, cls = '') {
+    const el = $('connStatus');
+    el.textContent = txt;
+    el.className = 'status-pill ' + cls;
+  }
+
+  function setBusy(on, text = '', val = 0, max = 100) {
+    $('busyBox').style.display = on ? 'block' : 'none';
+    $('busyText').textContent = text;
+    $('busyProg').value = val;
+    $('busyProg').max = max;
+  }
+
+  function setDirty(on) {
+    $('cfgDirty').style.display = on ? 'block' : 'none';
+    $('btnWriteCfg').className = on ? 'warn' : 'ok';
+  }
+  $('pane-cfg').addEventListener('input', () => setDirty(true));
+  $('pane-cfg').addEventListener('change', () => setDirty(true));
+
+  document.querySelectorAll('.tab').forEach(t => {
+    t.onclick = () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.pane').forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      $('pane-' + t.dataset.tab).classList.add('active');
+    };
+  });
+
+  function calcCrc16(buf) {
+    let fcs = 0xFFFF;
+    for (let i = 0; i < buf.length; i++) {
+      fcs ^= buf[i];
+      for (let b = 0; b < 8; b++) {
+        fcs = (fcs & 1) ? ((fcs >>> 1) ^ 0x8408) : (fcs >>> 1);
+      }
+    }
+    return fcs & 0xFFFF;
+  }
+
+  function decodeFloat(b, off = 0) {
+    const b0 = b[off], b1 = b[off + 1], b2 = b[off + 2], b3 = b[off + 3];
+    if (b0 === 0 && b1 === 0 && b2 === 0 && b3 === 0) return 0.0;
+    let val = (((b0 & 0x7F) + b3 / 256.0 + b2 / 65536.0) / 128.0) + 1.0;
+    if (b1 !== 0) val *= Math.pow(2.0, b1 - 128);
+    if (b0 > 128) val = -val;
+    return val;
+  }
+
+  function encodeFloat(value) {
+    if (value === 0) return [0, 0, 0, 0];
+    const sign = value < 0 ? 0x80 : 0x00;
+    let num = Math.abs(value);
+    const isFrac = num <= 1.0;
+    let exp = 0;
+    while (num >= 2.0) { exp++; num /= 2.0; }
+    while (num < 1.0) { exp++; num *= 2.0; }
+    num -= 1.0;
+    const mant = [0, 0, 0];
+    let bitVal = 1.0, mask = 0x80, bi = 0;
+    for (let i = 0; i < 24; i++) {
+      if (num >= bitVal) {
+        mant[bi] |= mask;
+        num -= bitVal;
+        if (num === 0) break;
+      }
+      mask >>= 1;
+      bitVal /= 2.0;
+      if (mask === 0) { mask = 0x80; bi++; }
+    }
+    const b1 = isFrac ? (128 - exp) : (0x80 | exp);
+    return [mant[0] | sign, b1, mant[2], mant[1]];
+  }
+
+  const bcd = x => ((x & 0xF0) >> 4) * 10 + (x & 0x0F);
+  const utcFromWatch = sec => new Date(Date.UTC(2000, 0, 1, 0, 0, 0) + sec * 1000);
+  function fmtLocal(dt) {
+    const p = n => String(n).padStart(2, '0');
+    return `${dt.getFullYear()}-${p(dt.getMonth()+1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
+  }
+
+  // ===== SigmaTel STIr4200 WebUSB Layer =====
+  class STIr4200 {
+    constructor(dev) {
+      this.dev = dev; this.epOut = 1; this.epIn = 2;
+      this.speed = 9600; this.xbofs = 10;
+      this.rxState = 0; this.rxBuf = []; this.rxQueue = []; this.rxWaiters = [];
+      this.running = false; this.txActive = false; this.rxInFlight = false; this.debugRaw = true;
+    }
+
+    async writeReg(reg, val) {
+      await this.dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x03, value: val, index: reg });
+    }
+    async readReg(reg, len) {
+      const r = await this.dev.controlTransferIn({ requestType: 'vendor', recipient: 'device', request: 0x01, value: 0, index: reg }, len);
+      return new Uint8Array(r.data.buffer);
+    }
+
+    async open() {
+      await this.dev.open();
+      if (!this.dev.configuration) await this.dev.selectConfiguration(1);
+      const iface = this.dev.configuration.interfaces[0];
+      await this.dev.claimInterface(iface.interfaceNumber);
+      for (const ep of iface.alternate.endpoints) {
+        if (ep.direction === 'out') this.epOut = ep.endpointNumber;
+        if (ep.direction === 'in') this.epIn = ep.endpointNumber;
+      }
+      log(`USB opened: iface=${iface.interfaceNumber}, epOut=${this.epOut}, epIn=${this.epIn}`);
+      try { await this.dev.clearHalt('out', this.epOut); } catch {}
+      try { await this.dev.clearHalt('in', this.epIn); } catch {}
+      await this.setSpeed(9600);
+      this.running = true;
+      this.rxLoop();
+    }
+
+    async close() {
+      this.running = false;
+      try { await this.dev.close(); } catch {}
+    }
+
+    async setSpeed(baud) {
+      const pdclkMap = { 2400: 0xDF, 9600: 0x77, 19200: 0x3B, 38400: 0x1D, 57600: 0x13, 115200: 0x09 };
+      const pdclk = pdclkMap[baud];
+      if (pdclk === undefined) throw new Error('Unsupported baud: ' + baud);
+      this.txActive = true;
+      for (let i = 0; i < 15 && this.rxInFlight; i++) await sleep(3);
+      await this.writeReg(3, 0x01); await sleep(5);
+      await this.writeReg(8, 0x15);
+      await this.writeReg(2, pdclk);
+      await this.writeReg(1, baud === 2400 ? 0x2B : 0x2A);
+      await this.writeReg(3, 0x80); await sleep(5);
+      await this.writeReg(3, 0x00); await sleep(5);
+      await this.writeReg(4, 0x00);
+      await this.writeReg(5, 0x08);
+      await this.writeReg(5, 0x00);
+      this.speed = baud;
+      this.txActive = false;
+      log(`STIr4200 speed=${baud}`);
+    }
+
+    async fifoTxWait() {
+      for (let i = 0; i < 40; i++) {
+        const st = await this.readReg(5, 3);
+        if (!(st[0] & 0x10) || (st[0] & 0x04)) return;
+        await sleep(5);
+      }
+      await this.writeReg(5, 0x08);
+      await this.writeReg(5, 0x00);
+    }
+
+    wrapSir(frame) {
+      const fcs = (~calcCrc16(frame)) & 0xFFFF;
+      const withFcs = new Uint8Array(frame.length + 2);
+      withFcs.set(frame);
+      withFcs[frame.length] = fcs & 0xFF;
+      withFcs[frame.length + 1] = (fcs >>> 8) & 0xFF;
+
+      const body = [];
+      for (let i = 0; i < this.xbofs; i++) body.push(0xFF);
+      body.push(0xC0);
+      for (let i = 0; i < withFcs.length; i++) {
+        const c = withFcs[i];
+        if (c === 0xC0 || c === 0xC1 || c === 0x7D) body.push(0x7D, c ^ 0x20);
+        else body.push(c);
+      }
+      body.push(0xC1);
+
+      const pkt = new Uint8Array(4 + body.length);
+      pkt[0] = 0x55; pkt[1] = 0xAA;
+      pkt[2] = body.length & 0xFF;
+      pkt[3] = (body.length >>> 8) & 0xFF;
+      pkt.set(body, 4);
+      return pkt;
+    }
+
+    async sendFrame(frame) {
+      this.txActive = true;
+      for (let i = 0; i < 15 && this.rxInFlight; i++) await sleep(2);
+      try {
+        await this.fifoTxWait();
+        await this.dev.transferOut(this.epOut, this.wrapSir(frame));
+        await this.fifoTxWait();
+      } finally {
+        this.txActive = false;
+      }
+    }
+
+    feedRxByte(byte) {
+      if (this.rxState === 0) {
+        if (byte === 0xC0) { this.rxState = 1; this.rxBuf = []; }
+      } else if (this.rxState === 1) {
+        if (byte === 0xC0) return;
+        if (byte === 0xC1) { this.rxState = 0; return; }
+        if (byte === 0x7D) { this.rxState = 2; return; }
+        this.rxState = 3; this.rxBuf.push(byte);
+      } else if (this.rxState === 2) {
+        if (byte === 0xC1 || byte === 0xC0) { this.rxState = 0; return; }
+        this.rxState = 3; this.rxBuf.push(byte ^ 0x20);
+      } else if (this.rxState === 3) {
+        if (byte === 0x7D) { this.rxState = 2; return; }
+        if (byte === 0xC0) { this.rxState = 1; this.rxBuf = []; return; }
+        if (byte === 0xC1) {
+          this.rxState = 0;
+          if (this.rxBuf.length >= 4) {
+            const raw = new Uint8Array(this.rxBuf);
+            if (calcCrc16(raw) === 0xF0B8) {
+              const frame = raw.slice(0, raw.length - 2);
+              if (this.rxWaiters.length > 0) this.rxWaiters.shift().resolve(frame);
+              else this.rxQueue.push(frame);
+            } else if (this.debugRaw) {
+              log(`SIR CRC err (${raw.length}B): ${hex(raw.slice(0, 24))}`);
+            }
+          }
+          return;
+        }
+        this.rxBuf.push(byte);
+      }
+    }
+
+    async rxLoop() {
+      while (this.running) {
+        if (this.txActive) { await sleep(3); continue; }
+        try {
+          this.rxInFlight = true;
+          const r = await this.dev.transferIn(this.epIn, 4096);
+          this.rxInFlight = false;
+          if (r.data && r.data.byteLength > 0) {
+            const u8 = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
+            if (this.debugRaw && !(u8.length >= 64 && u8.every(b => b === u8[0]))) {
+              log(`RAW_RX (${u8.length}B): ${hex(u8.slice(0, 48))}`);
+            }
+            for (let i = 0; i < u8.length; i++) this.feedRxByte(u8[i]);
+          } else {
+            await sleep(2);
+          }
+        } catch (e) {
+          this.rxInFlight = false;
+          if (this.running) log('USB RX err: ' + e.message);
+          await sleep(20);
+        }
+      }
+    }
+
+    waitFrame(timeoutMs = 500) {
+      if (this.rxQueue.length > 0) return Promise.resolve(this.rxQueue.shift());
+      return new Promise(resolve => {
+        const entry = { resolve: frame => { clearTimeout(timer); resolve(frame); } };
+        const timer = setTimeout(() => {
+          const idx = this.rxWaiters.indexOf(entry);
+          if (idx >= 0) this.rxWaiters.splice(idx, 1);
+          resolve(null);
+        }, timeoutMs);
+        this.rxWaiters.push(entry);
+      });
+    }
+
+    flushRx() { this.rxQueue = []; }
+  }
+
+  // ===== IrDA Stack =====
+  class IrDAStack {
+    constructor(phy) {
+      this.phy = phy; this.srcAddr = [0x23, 0x1B, 0x73, 0x08];
+      this.dstAddr = null; this.devName = ''; this.ca = 0x22;
+      this.ns = 0; this.nr = 0; this.targetLsap = 0;
+    }
+
+    async discover() {
+      await this.phy.setSpeed(9600);
+      this.phy.xbofs = 10;
+      this.phy.debugRaw = true;
+      for (let round = 0; round < 3; round++) {
+        this.phy.flushRx();
+        log(`XID discovery round ${round + 1}/3...`);
+        for (let slot = 0; slot < 6; slot++) {
+          const xid = new Uint8Array([0xFF, 0x3F, 0x01, ...this.srcAddr, 0xFF, 0xFF, 0xFF, 0xFF, 0x01, slot, 0x00]);
+          await this.phy.sendFrame(xid);
+          const rsp = await this.phy.waitFrame(280);
+          if (rsp && rsp.length >= 16 && (rsp[1] & 0xEF) === 0xAF) {
+            this.dstAddr = Array.from(rsp.slice(3, 7));
+            let pos = 14;
+            pos += (rsp[pos] & 0x80) ? 2 : 1;
+            pos += 1;
+            let name = '';
+            for (let i = pos; i < rsp.length && rsp[i] !== 0; i++) name += String.fromCharCode(rsp[i]);
+            this.devName = name;
+            await this.phy.sendFrame(new Uint8Array([0xFF, 0x3F, 0x01, ...this.srcAddr, 0xFF, 0xFF, 0xFF, 0xFF, 0x01, 0xFF, 0x00]));
+            this.phy.debugRaw = false;
+            log(`XID found: "${name}" ID=${hex(this.dstAddr)}`);
+            return { name, id: this.dstAddr };
+          }
+        }
+        await this.phy.sendFrame(new Uint8Array([0xFF, 0x3F, 0x01, ...this.srcAddr, 0xFF, 0xFF, 0xFF, 0xFF, 0x01, 0xFF, 0x00]));
+        await sleep(300);
+      }
+      throw new Error(tr().msgNotFound);
+    }
+
+    async connectTinyTP() {
+      this.phy.flushRx();
+      const snrm = new Uint8Array([
+        0xFF, 0x93, ...this.srcAddr, ...this.dstAddr, this.ca,
+        0x01, 0x01, 0x3E, 0x82, 0x01, 0x01, 0x83, 0x01, 0x01,
+        0x84, 0x01, 0x01, 0x85, 0x01, 0xFF, 0x86, 0x01, 0x07
+      ]);
+      await this.phy.sendFrame(snrm);
+      const ua = await this.phy.waitFrame(1000);
+      if (!ua || (ua[1] & 0xEF) !== 0x63) throw new Error('No UA response to SNRM');
+
+      let negBaud = 9600, negXbofs = 10;
+      for (let i = 10; i + 2 < ua.length;) {
+        const pi = ua[i], pl = ua[i + 1], pv = ua[i + 2];
+        if (pi === 0x01) {
+          if (pv & 0x20) negBaud = 115200;
+          else if (pv & 0x10) negBaud = 57600;
+          else if (pv & 0x08) negBaud = 38400;
+          else if (pv & 0x04) negBaud = 19200;
+        } else if (pi === 0x85) {
+          if (pv & 0x80) negXbofs = 0;
+          else if (pv & 0x40) negXbofs = 1;
+          else if (pv & 0x20) negXbofs = 2;
+          else if (pv & 0x10) negXbofs = 3;
+          else if (pv & 0x08) negXbofs = 5;
+        }
+        i += 2 + pl;
+      }
+      await this.phy.setSpeed(negBaud);
+      this.phy.xbofs = negXbofs;
+      this.ns = 0; this.nr = 0;
+      await sleep(30);
+
+      const iasConn = await this.lapExchange(new Uint8Array([0x80, 0x01, 0x01, 0x00]));
+      if (!iasConn || iasConn[2] !== 0x81) throw new Error('IAS IrLMP connect failed');
+
+      const cls = Array.from(this.devName).map(c => c.charCodeAt(0));
+      const attr = Array.from('IrDA:TinyTP:LsapSel').map(c => c.charCodeAt(0));
+      const iasRsp = await this.lapExchange(new Uint8Array([0x00, 0x01, 0x84, cls.length, ...cls, attr.length, ...attr]));
+      if (!iasRsp || iasRsp.length < 13 || iasRsp[3] !== 0x00) throw new Error('IAS service not found: ' + this.devName);
+      this.targetLsap = iasRsp[12];
+      log(`IAS resolved TinyTP LSAP=${this.targetLsap}`);
+
+      const ttpConn = await this.lapExchange(new Uint8Array([0x80 | this.targetLsap, 0x02, 0x01, 0x00, 0x08]));
+      if (!ttpConn || ttpConn.length < 5 || ttpConn[2] !== 0x81) throw new Error('TinyTP connect failed');
+      log(`TinyTP connected (credits=${ttpConn[4]})`);
+    }
+
+    async lapExchange(lmpPayload) {
+      const cmdAddr = this.ca | 1;
+      const ctrl = ((this.nr & 7) << 5) | 0x10 | ((this.ns & 7) << 1);
+      const frame = new Uint8Array([cmdAddr, ctrl, ...lmpPayload]);
+      this.ns = (this.ns + 1) & 7;
+      await this.phy.sendFrame(frame);
+
+      for (let poll = 0; poll < 25; poll++) {
+        const rx = await this.phy.waitFrame(600);
+        if (!rx) throw new Error(tr().msgLinkLost);
+        const rctrl = rx[1];
+        if ((rctrl & 0x01) === 0) {
+          this.nr = (((rctrl >> 1) & 7) + 1) & 7;
+          return rx.slice(2);
+        }
+        if ((rctrl & 0x0F) === 0x01) {
+          await sleep(15);
+          await this.phy.sendFrame(new Uint8Array([cmdAddr, ((this.nr & 7) << 5) | 0x11]));
+        } else {
+          throw new Error('Unexpected IrLAP frame: ' + hex(rx));
+        }
+      }
+      throw new Error('RR poll limit exceeded');
+    }
+
+    async ttpTransfer(appBytes) {
+      const pkt = new Uint8Array([this.targetLsap, 0x02, 0x01, ...appBytes]);
+      log(`TX > ${hex(appBytes)}`);
+      let lmp = await this.lapExchange(pkt);
+      for (let retry = 0; retry < 12; retry++) {
+        if (lmp.length > 3) {
+          const app = lmp.slice(3);
+          log(`RX < ${hex(app)}`);
+          return app;
+        }
+        await this.phy.sendFrame(new Uint8Array([this.ca | 1, ((this.nr & 7) << 5) | 0x11]));
+        const rx = await this.phy.waitFrame(600);
+        if (!rx) break;
+        if ((rx[1] & 0x01) === 0) {
+          this.nr = (((rx[1] >> 1) & 7) + 1) & 7;
+          lmp = rx.slice(2);
+        }
+      }
+      throw new Error(tr().msgLinkLost);
+    }
+
+    async disconnect() {
+      try {
+        await this.phy.sendFrame(new Uint8Array([this.ca | 1, 0x53]));
+        await this.phy.waitFrame(200);
+      } catch {}
+    }
+  }
+
+  // ===== PM1603 Application Protocol =====
+  let usbPhy = null, irda = null, busy = false;
+  let lastStatusWord = 0x4101, lastReg97 = 0xF9, lastReg99 = 0x07, lastRegA7 = 0x07;
+  let historyRecords = [];
+
+  async function disconnectClean() {
+    if (irda) await irda.disconnect();
+    if (usbPhy) await usbPhy.close();
+    irda = null; usbPhy = null;
+    setConnectedUI(false);
+    setStatus(tr().stDisconnected);
+  }
+
+  async function withLock(fn) {
+    if (busy) return;
+    busy = true;
+    try { await fn(); }
+    catch (e) {
+      log('ERROR: ' + e.message);
+      alert(e.message);
+      if (e.message === tr().msgLinkLost) await disconnectClean();
+    }
+    finally { busy = false; setBusy(false); }
+  }
+
+  async function readByte(addr) {
+    const r = await irda.ttpTransfer([0x83, 0x00, 0x05, 0xB1, addr]);
+    if (r[0] !== 0xA0 || r[3] !== 0xB2) throw new Error(`ReadByte 0x${addr.toString(16)} err: ${hex(r)}`);
+    return r[4];
+  }
+  async function writeByte(addr, val) {
+    const r = await irda.ttpTransfer([0x82, 0x00, 0x07, 0xB1, addr, 0xB2, val & 0xFF]);
+    if (r[0] !== 0xA0) throw new Error(`WriteByte 0x${addr.toString(16)} err: ${hex(r)}`);
+  }
+  async function readWord(addr) {
+    const r = await irda.ttpTransfer([0x83, 0x00, 0x05, 0xB1, addr]);
+    if (r[0] !== 0xA0 || r[3] !== 0x72) throw new Error(`ReadWord 0x${addr.toString(16)} err: ${hex(r)}`);
+    return r[6] | (r[7] << 8);
+  }
+  async function writeWord(addr, val) {
+    const r = await irda.ttpTransfer([0x82, 0x00, 0x0A, 0xB1, addr, 0x72, 0x00, 0x05, val & 0xFF, (val >> 8) & 0xFF]);
+    if (r[0] !== 0xA0) throw new Error(`WriteWord 0x${addr.toString(16)} err: ${hex(r)}`);
+  }
+  async function readFloat(addr) {
+    const r = await irda.ttpTransfer([0x83, 0x00, 0x05, 0xB1, addr]);
+    if (r[0] !== 0xA0 || r[3] !== 0xF2) throw new Error(`ReadFloat 0x${addr.toString(16)} err: ${hex(r)}`);
+    return decodeFloat(r, 4);
+  }
+  async function writeFloat(addr, valSv) {
+    const f = encodeFloat(valSv);
+    const r = await irda.ttpTransfer([0x82, 0x00, 0x0A, 0xB1, addr, 0xF2, ...f]);
+    if (r[0] !== 0xA0) throw new Error(`WriteFloat 0x${addr.toString(16)} err: ${hex(r)}`);
+  }
+  async function sendCmd(cmd) {
+    const r = await irda.ttpTransfer([0x82, 0x00, 0x0A, 0xB1, cmd]);
+    if (r[0] !== 0xA0) throw new Error(`SendCmd 0x${cmd.toString(16)} err: ${hex(r)}`);
+  }
+
+  const formatDose = (sv, isMr) => isMr ? `${(sv * 100000).toFixed(4)} ${tr().uDispDoseR}` : `${(sv * 1e6).toFixed(3)} ${tr().uDispDoseSv}`;
+  const formatRate = (svh, isMr) => isMr ? `${(svh * 100000).toFixed(4)} ${tr().uDispRateR}` : `${(svh * 1e6).toFixed(3)} ${tr().uDispRateSv}`;
+
+  async function refreshDashboard() {
+    setBusy(true, tr().busyTel, 20, 100);
+    const idResp = await irda.ttpTransfer([0x83, 0x00, 0x05, 0xB1, 0x01]);
+    const serial = bcd(idResp[7]) + bcd(idResp[6]) * 100 + bcd(idResp[9]) * 10000;
+    const year = 2000 + bcd(idResp[8]);
+    const month = String(bcd(idResp[10])).padStart(2, '0');
+    const volt = await readWord(0x02);
+    const status = await readWord(0x05);
+    lastStatusWord = status;
+    const isMr = (status & 0x0080) !== 0;
+
+    const tResp = await irda.ttpTransfer([0x83, 0x00, 0x05, 0xB1, 0x11]);
+    const sec = (tResp[4] | (tResp[5] << 8) | (tResp[6] << 16) | (tResp[7] << 24)) >>> 0;
+    const dt = utcFromWatch(sec);
+    const dose = await readFloat(0x37);
+    const rate = await readFloat(0xA3);
+
+    const pct = Math.max(0, Math.min(100, Math.round(((volt - 12175) / (14500 - 12175)) * 100)));
+    const batState = volt <= 12175 ? tr().batCrit : (volt <= 12615 ? tr().batLow : tr().batOk);
+
+    $('vModel').textContent = irda.devName;
+    $('vSerial').textContent = serial;
+    $('vMfg').textContent = `${year}-${month}`;
+    $('vVolt').textContent = `${pct}% (${batState})`;
+    $('vVoltSub').textContent = `ADC ${volt} / warn 12615`;
+    $('vDose').textContent = formatDose(dose, isMr);
+    $('vRate').textContent = formatRate(rate, isMr);
+    $('vTime').textContent = fmtLocal(dt);
+    $('vTimeSub').textContent = dt.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  }
+
+  function updateUnitLabels() {
+    const isMr = document.querySelector('input[name="cfgUnit"]:checked').value === 'mR';
+    document.querySelectorAll('.uRate').forEach(e => e.textContent = isMr ? tr().uRateR : tr().uRateSv);
+    document.querySelectorAll('.uDose').forEach(e => e.textContent = isMr ? tr().uDoseR : tr().uDoseSv);
+  }
+
+  document.querySelectorAll('input[name="cfgUnit"]').forEach(el => {
+    el.onchange = () => {
+      const factor = (el.value === 'mR') ? 100.0 : 0.01;
+      ['cRateTh1', 'cRateTh2', 'cDoseTh1', 'cDoseTh2'].forEach(id => {
+        const v = parseFloat($(id).value);
+        if (!isNaN(v)) $(id).value = +(v * factor).toPrecision(6);
+      });
+      updateUnitLabels();
+      renderHistory();
+    };
+  });
+
+  async function readAllSettings() {
+    setBusy(true, tr().busyReadCfg, 10, 100);
+    const sw = await readWord(0x05); lastStatusWord = sw;
+    const isMr = (sw & 0x0080) !== 0;
+    document.querySelector(`input[name="cfgUnit"][value="${isMr ? 'mR' : 'mSv'}"]`).checked = true;
+    updateUnitLabels();
+    const scale = isMr ? 100000.0 : 1000.0;
+
+    $('cRateTh1').value = +(await readFloat(0x21) * scale).toPrecision(6);
+    $('cRateTh2').value = +(await readFloat(0x22) * scale).toPrecision(6);
+    $('cDoseTh1').value = +(await readFloat(0x32) * scale).toPrecision(6);
+    $('cDoseTh2').value = +(await readFloat(0x33) * scale).toPrecision(6);
+
+    $('cSndRate').checked = (sw & 0x0001) !== 0;
+    $('cSndDose').checked = (sw & 0x0002) !== 0;
+    $('cAllowReset').checked = (sw & 0x0008) !== 0;
+    $('cHistRate').checked = (sw & 0x0100) !== 0;
+    $('cHistDose').checked = (sw & 0x0200) !== 0;
+    document.querySelector(`input[name="cfgHistType"][value="${(sw & 0x0400) ? 'linear' : 'cyclic'}"]`).checked = true;
+
+    const hStep = await readWord(0x98);
+    $('cHistStep').value = Math.max(1, Math.trunc(hStep / 60));
+
+    const r97 = await readByte(0x97); lastReg97 = r97;
+    $('cScrDER').checked = (r97 & 0x01) !== 0;
+    $('cScrDE').checked = (r97 & 0x02) !== 0;
+    $('cScrSN').checked = (r97 & 0x04) !== 0;
+    $('cScrAlarm').checked = (r97 & 0x10) !== 0;
+    $('cScrTimer').checked = (r97 & 0x20) !== 0;
+    $('cScrStop').checked = (r97 & 0x40) !== 0;
+    $('cScrCal').checked = (r97 & 0x80) !== 0;
+
+    const r99 = await readByte(0x99); lastReg99 = r99;
+    $('cDerTh1').checked = (r99 & 0x02) !== 0;
+    $('cDerTh2').checked = (r99 & 0x04) !== 0;
+    const rA8 = await readByte(0xA8);
+    $('cDerExtra').value = String([1, 2, 4].includes(rA8) ? rA8 : 1);
+
+    const rA7 = await readByte(0xA7); lastRegA7 = rA7;
+    $('cDeTh1').checked = (rA7 & 0x02) !== 0;
+    $('cDeTh2').checked = (rA7 & 0x04) !== 0;
+    $('cDeReset').checked = (rA7 & 0x08) !== 0;
+    const rA9 = await readByte(0xA9);
+    $('cDeExtra').value = String([1, 4, 8].includes(rA9) ? rA9 : 8);
+    setDirty(false);
+    log('Settings loaded.');
+  }
+
+  async function writeAllSettings() {
+    setBusy(true, tr().busyWriteCfg, 15, 100);
+    const isMr = document.querySelector('input[name="cfgUnit"]:checked').value === 'mR';
+    const scale = isMr ? 100000.0 : 1000.0;
+
+    let r1 = parseFloat($('cRateTh1').value), r2 = parseFloat($('cRateTh2').value);
+    let d1 = parseFloat($('cDoseTh1').value), d2 = parseFloat($('cDoseTh2').value);
+    let adjusted = false;
+    if (r1 > r2) { r1 = r2; $('cRateTh1').value = r1; adjusted = true; }
+    if (d1 > d2) { d1 = d2; $('cDoseTh1').value = d1; adjusted = true; }
+    await writeFloat(0x21, r1 / scale);
+    await writeFloat(0x22, r2 / scale);
+    await writeFloat(0x32, d1 / scale);
+    await writeFloat(0x33, d2 / scale);
+
+    let sw = lastStatusWord & ~0x078B;
+    if ($('cSndRate').checked) sw |= 0x0001;
+    if ($('cSndDose').checked) sw |= 0x0002;
+    if ($('cAllowReset').checked) sw |= 0x0008;
+    if (isMr) sw |= 0x0080;
+    if ($('cHistRate').checked) sw |= 0x0100;
+    if ($('cHistDose').checked) sw |= 0x0200;
+    if (document.querySelector('input[name="cfgHistType"]:checked').value === 'linear') sw |= 0x0400;
+    await writeWord(0x05, sw);
+    lastStatusWord = sw;
+
+    const mins = Math.min(1440, Math.max(1, parseInt($('cHistStep').value, 10) || 60));
+    await writeWord(0x98, mins * 60);
+
+    let r97 = lastReg97 & 0x08;
+    if ($('cScrDER').checked) r97 |= 0x01;
+    if ($('cScrDE').checked) r97 |= 0x02;
+    if ($('cScrSN').checked) r97 |= 0x04;
+    if ($('cScrAlarm').checked) r97 |= 0x10;
+    if ($('cScrTimer').checked) r97 |= 0x20;
+    if ($('cScrStop').checked) r97 |= 0x40;
+    if ($('cScrCal').checked) r97 |= 0x80;
+    await writeByte(0x97, r97); lastReg97 = r97;
+
+    let r99 = (lastReg99 & ~0x07) | 0x01;
+    if ($('cDerTh1').checked) r99 |= 0x02;
+    if ($('cDerTh2').checked) r99 |= 0x04;
+    await writeByte(0x99, r99); lastReg99 = r99;
+    await writeByte(0xA8, parseInt($('cDerExtra').value, 10));
+
+    let rA7 = (lastRegA7 & ~0x0F) | 0x01;
+    if ($('cDeTh1').checked) rA7 |= 0x02;
+    if ($('cDeTh2').checked) rA7 |= 0x04;
+    if ($('cDeReset').checked) rA7 |= 0x08;
+    await writeByte(0xA7, rA7); lastRegA7 = rA7;
+    await writeByte(0xA9, parseInt($('cDeExtra').value, 10));
+
+    setDirty(false);
+    await refreshDashboard();
+    alert(tr().msgCfgSaved + (adjusted ? ('\n' + tr().msgThAdjusted) : ''));
+  }
+
+  async function readHistory() {
+    historyRecords = [];
+    let dtHi = 0, prevDose = -1, chunk = 0;
+    let resp = await irda.ttpTransfer([0x83, 0x00, 0x05, 0xB1, 0x40]);
+    while (resp && resp.length >= 6 && (resp[0] === 0x90 || resp[0] === 0xA0)) {
+      chunk++;
+      setBusy(true, tr().busyHist(chunk), Math.min(chunk, 170), 170);
+      const len = resp[2];
+      for (let i = 6; i + 7 < len && i + 7 < resp.length; i += 8) {
+        const rec = resp.slice(i, i + 8);
+        const tp = rec[0];
+        if (tp === 3) { dtHi = rec[7]; continue; }
+        if (dtHi === 0) continue;
+        const sec = ((dtHi << 24) | (rec[3] << 16) | (rec[2] << 8) | rec[1]) >>> 0;
+        const dtObj = utcFromWatch(sec);
+        const dtLocal = fmtLocal(dtObj);
+        const dtUtc = dtObj.toISOString().replace('T', ' ').slice(0, 19);
+        let valType = 'none', valSv = 0, totalSv = 0, numCode = 0;
+        if (tp === 1 || (tp >= 4 && tp <= 9)) {
+          valType = 'rate';
+          valSv = decodeFloat(rec, 4);
+        } else if (tp === 2 || tp === 10 || tp === 11 || tp === 12) {
+          const d = decodeFloat(rec, 4);
+          if (tp === 2) {
+            valType = 'doseDelta';
+            valSv = prevDose < 0 ? 0 : (d - prevDose);
+            prevDose = d;
+            totalSv = d;
+          } else {
+            valType = 'dose';
+            valSv = d;
+            if (tp === 12) prevDose = 0;
+          }
+        } else if (tp === 14) {
+          valType = 'adc';
+          numCode = rec[4] | (rec[5] << 8);
+        } else if (tp === 13) {
+          valType = 'err';
+          numCode = rec[4];
+        }
+        historyRecords.push({ idx: historyRecords.length + 1, dtLocal, dtUtc, tp, valType, valSv, totalSv, numCode, raw: hex(rec) });
+      }
+      if (resp[0] === 0xA0 || chunk >= 500) break;
+      resp = await irda.ttpTransfer([0x83, 0x00, 0x03]);
+    }
+    $('btnCsv').disabled = historyRecords.length === 0;
+    renderHistory();
+  }
+
+  function formatHistVal(r) {
+    const isMr = (lastStatusWord & 0x0080) !== 0;
+    if (r.valType === 'rate') return formatRate(r.valSv, isMr);
+    if (r.valType === 'doseDelta') return `+${formatDose(r.valSv, isMr)} (${formatDose(r.totalSv, isMr)})`;
+    if (r.valType === 'dose') return formatDose(r.valSv, isMr);
+    if (r.valType === 'adc') return `ADC ${r.numCode}`;
+    if (r.valType === 'err') return `Code ${r.numCode}`;
+    return '';
+  }
+
+  function renderHistory() {
+    if (historyRecords.length === 0) {
+      $('histMeta').textContent = tr().histNotLoaded;
+      $('histBody').innerHTML = '';
+      $('histChart').innerHTML = '';
+      return;
+    }
+    const f = $('histFilter').value;
+    const filtered = historyRecords.filter(r => {
+      if (f === 'samples') return r.tp === 1 || r.tp === 2;
+      if (f === 'events') return r.tp !== 1 && r.tp !== 2;
+      return true;
+    });
+    $('histMeta').textContent = tr().histLoaded(historyRecords.length, filtered.length);
+    $('histBody').innerHTML = filtered.slice().reverse().map(r => {
+      const ename = tr().evts[r.tp] || ('Type ' + r.tp);
+      return `<tr><td>${r.idx}</td><td title="${r.dtUtc} UTC">${r.dtLocal}</td><td>${ename}</td><td>${formatHistVal(r)}</td><td><code>${r.raw}</code></td></tr>`;
+    }).join('');
+
+    const svg = $('histChart');
+    const rates = historyRecords.filter(r => r.tp === 1);
+    if (rates.length < 2) { svg.innerHTML = ''; return; }
+    const isMr = (lastStatusWord & 0x0080) !== 0;
+    const mult = isMr ? 100000.0 : 1e6;
+    const unit = isMr ? tr().uDispRateR : tr().uDispRateSv;
+    const vals = rates.map(r => r.valSv * mult);
+    const maxR = Math.max(...vals, isMr ? 0.01 : 0.1);
+    const pts = vals.map((v, i) => {
+      const x = (i / (vals.length - 1)) * 800;
+      const y = 152 - (v / maxR) * 130;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    svg.innerHTML = `<polyline fill="none" stroke="#38bdf8" stroke-width="1.5" points="${pts}"/>
+      <text x="8" y="16" fill="#8b9bb0" font-size="11">${tr().chartTitle(maxR.toFixed(3), unit, rates.length)}</text>
+      <text x="8" y="169" fill="#8b9bb0" font-size="10">${rates[0].dtLocal.slice(0, 16)}</text>
+      <text x="792" y="169" text-anchor="end" fill="#8b9bb0" font-size="10">${rates[rates.length - 1].dtLocal.slice(0, 16)}</text>`;
+  }
+  $('histFilter').onchange = renderHistory;
+
+  async function readDiagnostics() {
+    const defs = tr().diagDefs;
+    setBusy(true, tr().btnReadDiag, 0, defs.length);
+    const rows = [];
+    for (let i = 0; i < defs.length; i++) {
+      const [addr, desc, tp] = defs[i];
+      const hx = addr.toString(16).padStart(2, '0').toUpperCase();
+      setBusy(true, tr().busyDiag(hx), i + 1, defs.length);
+      const r = await irda.ttpTransfer([0x83, 0x00, 0x05, 0xB1, addr]);
+      let val = '-';
+      if (r[0] === 0xA0) {
+        if (tp === 'byte') val = `0x${r[4].toString(16).toUpperCase()} (${r[4]})`;
+        else if (tp === 'word') { const w = r[6] | (r[7] << 8); val = `0x${w.toString(16).toUpperCase()} (${w})`; }
+        else if (tp === 'float') { const f = decodeFloat(r, 4); val = `${f.toPrecision(6)} (${(f * 1e6).toPrecision(5)} uSv)`; }
+        else val = hex(r.slice(6));
+      }
+      rows.push(`<tr><td><code>0x${hx}</code></td><td>${desc}</td><td>${val}</td><td><code>${hex(r)}</code></td></tr>`);
+    }
+    $('diagBody').innerHTML = rows.join('');
+  }
+
+  function setConnectedUI(on) {
+    ['btnDisconnect', 'btnRefreshDash', 'btnSyncTime', 'btnResetDose',
+     'btnReadCfg', 'btnWriteCfg', 'btnReadHist', 'btnClearHist', 'btnReadDiag'].forEach(id => $(id).disabled = !on);
+    $('btnConnect').disabled = on;
+  }
+
+  $('btnConnect').onclick = () => withLock(async () => {
+    if (!navigator.usb) throw new Error('WebUSB is not supported in this browser. Use Chrome or Edge.');
+    setBusy(true, tr().busyUsb, 10, 100);
+    const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x066F, productId: 0x4200 }] });
+    usbPhy = new STIr4200(dev);
+    try {
+      await usbPhy.open();
+      irda = new IrDAStack(usbPhy);
+      setBusy(true, tr().busyDiscover, 35, 100);
+      await irda.discover();
+      setBusy(true, tr().busyTtp, 65, 100);
+      await irda.connectTinyTP();
+      setConnectedUI(true);
+      setStatus(tr().stConnected + irda.devName, 'on');
+      await refreshDashboard();
+      await readAllSettings();
+    } catch (err) {
+      if (usbPhy) await usbPhy.close();
+      usbPhy = null; irda = null;
+      throw err;
+    }
+  });
+
+  $('btnDisconnect').onclick = disconnectClean;
+  $('btnRefreshDash').onclick = () => withLock(refreshDashboard);
+  $('btnSyncTime').onclick = () => withLock(async () => {
+    const sec = Math.floor((Date.now() - Date.UTC(2000, 0, 1, 0, 0, 0)) / 1000);
+    const r = await irda.ttpTransfer([0x82, 0x00, 0x0A, 0xB1, 0x11, 0xF2,
+      sec & 0xFF, (sec >>> 8) & 0xFF, (sec >>> 16) & 0xFF, (sec >>> 24) & 0xFF]);
+    if (r[0] !== 0xA0) throw new Error('Time sync error: ' + hex(r));
+    await refreshDashboard();
+    alert(tr().msgTimeSynced);
+  });
+  $('btnResetDose').onclick = () => withLock(async () => {
+    if (!confirm(tr().cfmResetDose)) return;
+    await sendCmd(0x39);
+    await refreshDashboard();
+  });
+  $('btnReadCfg').onclick = () => withLock(readAllSettings);
+  $('btnWriteCfg').onclick = () => withLock(writeAllSettings);
+  $('btnReadHist').onclick = () => withLock(readHistory);
+  $('btnClearHist').onclick = () => withLock(async () => {
+    if (!confirm(tr().cfmClearHist)) return;
+    await sendCmd(0x42);
+    historyRecords = [];
+    renderHistory();
+    alert(tr().msgHistCleared);
+  });
+  $('btnCsv').onclick = () => {
+    const lines = ['Index,TimeLocal,TimeUTC,Type,Event,Value,RawHex', ...historyRecords.map(r =>
+      `${r.idx},"${r.dtLocal}","${r.dtUtc}",${r.tp},"${tr().evts[r.tp] || r.tp}","${formatHistVal(r)}",${r.raw}`
+    )];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'pm1603_history.csv';
+    a.click();
+  };
+  $('btnReadDiag').onclick = () => withLock(readDiagnostics);
+  $('btnCopyLog').onclick = async () => {
+    const txt = $('logBox').textContent;
+    if (!txt) return;
+    try { await navigator.clipboard.writeText(txt); }
+    catch {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+    }
+    const old = $('btnCopyLog').textContent;
+    $('btnCopyLog').textContent = tr().msgCopied;
+    setTimeout(() => { $('btnCopyLog').textContent = old; }, 1500);
+  };
+  $('btnClearLog').onclick = () => { $('logBox').textContent = ''; };
+
+  applyLang(lang);
+})();
+</script>
+</body>
+</html>
