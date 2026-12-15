@@ -1,5 +1,14 @@
 # Open1603: Polimaster PM1603 IrDA Protocol & Web Companion
 
+[![Web App](https://img.shields.io/badge/Web%20App-open-brightgreen?logo=googlechrome&logoColor=white)](ССЫЛКА_НА_GITHUB_PAGES)
+[![License](https://img.shields.io/github/license/steanlab/Open1603)](LICENSE)
+![WebUSB](https://img.shields.io/badge/WebUSB-Chrome%20%2F%20Edge-4285F4?logo=googlechrome&logoColor=white)
+![Android](https://img.shields.io/badge/Android-USB--OTG-3DDC84?logo=android&logoColor=white)
+![IrDA](https://img.shields.io/badge/IrDA-SIR%20115.2k-lightgrey)
+![Adapter](https://img.shields.io/badge/Adapter-SigmaTel%20STIr4200-orange)
+![Watch](https://img.shields.io/badge/Polimaster-PM1603-lightgrey)
+![UI](https://img.shields.io/badge/UI-EN%20%2F%20RU-blue)
+
 Open1603 provides an open IrDA protocol reference and a standalone browser-based WebUSB application for reading data and configuring the Polimaster PM1603 radiation dosimeter watch. For background on Polimaster watch hardware and its infrared design, see the Russian review on [Habr](https://habr.com/ru/articles/467661/).
 
 ## Why This Project Exists
