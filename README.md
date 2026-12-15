@@ -1,7 +1,7 @@
 # Open1603: Polimaster PM1603 IrDA Protocol & Web Companion
 
 [![Web App](https://img.shields.io/badge/Web%20App-open-brightgreen?logo=googlechrome&logoColor=white)](ССЫЛКА_НА_GITHUB_PAGES)
-[![License](https://img.shields.io/github/license/steanlab/Open1603)](LICENSE)
+[![License](https://img.shields.io/github/license/steanlab/open-pm1603)](LICENSE)
 ![WebUSB](https://img.shields.io/badge/WebUSB-Chrome%20%2F%20Edge-4285F4?logo=googlechrome&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-USB--OTG-3DDC84?logo=android&logoColor=white)
 ![IrDA](https://img.shields.io/badge/IrDA-SIR%20115.2k-lightgrey)
